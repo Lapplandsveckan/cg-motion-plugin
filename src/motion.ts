@@ -1,10 +1,15 @@
 import * as dmxlib from 'dmxnet';
 import TransportStream from 'winston-transport';
 import { type Logger } from '@lappis/cg-manager';
-import { config } from './config';
+import {
+    type ArtNetConfig,
+    type MotionConfig,
+    loadConfig,
+    saveConfig,
+} from './config';
 import { type MotionEffect } from './effects/misc/motion';
 import type MotionPlugin from './index';
-import { CHANNELS, getGroup, GROUPS } from './channels';
+import { GROUPS, getGroup } from './channels';
 
 class PluginLoggerTransport extends TransportStream {
     private pluginLogger: Logger;
@@ -34,22 +39,41 @@ class PluginLoggerTransport extends TransportStream {
     }
 }
 
-export interface ArtNetConfig {
-    universe: number;
-    channel: number; // [1-512]. Uses 3 channels for RGB values
-
-    net: number; // Destination net, default 0
-    subnet: number; // Destination subnet, default 0
-}
-
 export default class MotionManager {
     private motion: MotionEffect;
     private color: string;
     private plugin: MotionPlugin;
+    private config: MotionConfig;
+
+    private dmxnet: dmxlib.dmxnet;
+    private receiver: dmxlib.receiver;
+    private bufferInterval: ReturnType<typeof setInterval>;
+    private artnetColor: string;
+    private acceptIncoming = true;
 
     public constructor(plugin: MotionPlugin) {
         this.plugin = plugin;
-        this.setupDMX(config.artnet);
+        this.config = loadConfig();
+        this.setupDMX(this.config.artnet);
+    }
+
+    public getConfig(): MotionConfig {
+        return this.config;
+    }
+
+    public async reconfigure(next: MotionConfig) {
+        const channelChanged =
+            next.casparChannel !== this.config.casparChannel;
+        this.config = next;
+        await saveConfig(next);
+
+        this.teardownDMX();
+        this.setupDMX(next.artnet);
+
+        if (channelChanged && this.motion) {
+            this.motion.deactivate();
+            this.motion = null;
+        }
     }
 
     public setMotion(clip?: string) {
@@ -58,7 +82,7 @@ export default class MotionManager {
 
         this.motion = this.plugin['api'].createEffect(
             'motion',
-            getGroup(CHANNELS.WALL, GROUPS.MOTION),
+            getGroup(this.config.casparChannel, GROUPS.MOTION),
             {
                 clip,
                 disposeOnStop: true,
@@ -74,16 +98,22 @@ export default class MotionManager {
         this.color = color;
     }
 
-    private acceptIncoming = true;
-    private connection: ArtNetConfig = null;
+    public enableDMX() {
+        this.acceptIncoming = true;
+    }
 
-    private artnetColor: string;
-    private setupDMX(_config: ArtNetConfig) {
-        // IDEA: Add support for closing the connection, eg when the user changes the config or it already exists
-        if (this.connection) return;
-        const { universe, net, subnet, channel } = (this.connection = _config);
+    public disableDMX() {
+        this.acceptIncoming = false;
+    }
 
-        const dmxnet = new dmxlib.dmxnet({
+    public teardown() {
+        this.teardownDMX();
+    }
+
+    private setupDMX(cfg: ArtNetConfig) {
+        const { universe, net, subnet, channel } = cfg;
+
+        this.dmxnet = new dmxlib.dmxnet({
             log: {
                 level: 'warn',
                 transports: [
@@ -93,41 +123,50 @@ export default class MotionManager {
                 ],
             },
         });
-        const receiver = dmxnet.newReceiver({
-            universe,
-            net,
-            subnet,
-        });
 
-        receiver.on('data', (data: number[]) => {
-            const channelIndex = channel - 1;
-            const channels = data.slice(channelIndex, channelIndex + 3); // Get the three channel values
+        this.receiver = this.dmxnet.newReceiver({ universe, net, subnet });
 
+        this.receiver.on('data', (data: number[]) => {
+            const idx = channel - 1;
+            const channels = data.slice(idx, idx + 3);
             this.artnetColor = this.channelsToColorString(channels);
         });
 
-        // Buffer the color changes from dmx to avoid flickering
-        setInterval(() => {
+        // Buffer color changes from DMX to avoid flickering
+        this.bufferInterval = setInterval(() => {
             if (!this.acceptIncoming || !this.artnetColor) return;
             this.setColor(this.artnetColor);
             this.artnetColor = null;
         }, 50);
     }
 
-    public enableDMX() {
-        this.acceptIncoming = true;
+    private teardownDMX() {
+        if (this.bufferInterval) {
+            clearInterval(this.bufferInterval);
+            this.bufferInterval = null;
+        }
+        if (this.receiver) {
+            this.receiver.removeAllListeners();
+            this.receiver = null;
+        }
+        if (this.dmxnet) {
+            try {
+                this.dmxnet.listener4?.close();
+                this.dmxnet.socket?.close();
+            } catch {
+                // sockets may already be closed
+            }
+            this.dmxnet = null;
+        }
+        this.artnetColor = null;
     }
 
-    public disableDMX() {
-        this.acceptIncoming = false;
-    }
-
-    // Converts an array of numbers to a color string
     private channelsToColorString(channels: number[]) {
         let colorString = '#';
         for (const channel of channels)
             colorString += channel.toString(16).padStart(2, '0');
-
         return colorString;
     }
 }
+
+export type { ArtNetConfig, MotionConfig };

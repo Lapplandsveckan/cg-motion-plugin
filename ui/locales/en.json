@@ -6,6 +6,14 @@
         "backgroundColor": "Background color",
         "noColor": "No color set",
         "clear": "Clear",
-        "hideColor": "Hide color"
+        "hideColor": "Hide color",
+        "settings": "Settings",
+        "casparChannel": "CasparCG channel",
+        "artnetSection": "ArtNet receiver",
+        "universe": "Universe",
+        "dmxChannel": "DMX start channel",
+        "net": "Net",
+        "subnet": "Subnet",
+        "save": "Save"
     }
 }

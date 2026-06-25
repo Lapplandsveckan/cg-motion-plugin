@@ -1,12 +1,17 @@
+import fs from 'fs';
 import path from 'path';
+import { noTryAsync } from 'no-try';
 import { CasparPlugin, UI_INJECTION_ZONE } from '@lappis/cg-manager';
 import { MotionEffect, type MotionEffectOptions } from './effects/misc/motion';
 import MotionManager from './motion';
-import { CHANNELS, getGroup, GROUPS } from './channels';
+import { DATA_DIR, type MotionConfig } from './config';
+import { GROUPS, getGroup } from './channels';
 
 export default class MotionPlugin extends CasparPlugin {
     public motion: MotionManager;
     private reconnectHandler: () => void;
+    private mediaPrefix: string;
+    private mediaDirId: string;
 
     public getLogger() {
         return this.logger;
@@ -26,6 +31,9 @@ export default class MotionPlugin extends CasparPlugin {
         this.registerEffectGroups();
         this.registerEffects();
         this.registerRoutes();
+        this.registerMedia().catch(err =>
+            this.logger.error(`Failed to register plugin media: ${err}`),
+        );
 
         const PANEL = UI_INJECTION_ZONE.RUNDOWN_BOTTOM_PANEL;
         this.api.registerUI(
@@ -53,11 +61,31 @@ export default class MotionPlugin extends CasparPlugin {
         }
 
         this.motion?.setMotion(undefined);
+        this.motion?.teardown();
         this.motion = null;
+        this.mediaPrefix = null;
+        this.mediaDirId = null;
     }
 
-    private registerEffectGroups() {
-        this.api.getEffectGroup(getGroup(CHANNELS.WALL, GROUPS.MOTION));
+    private async registerMedia() {
+        const mediaPath = path.join(DATA_DIR, 'media');
+        await fs.promises.mkdir(mediaPath, { recursive: true });
+        const [err, dir] = await noTryAsync(() =>
+            this.api.registerFile('media', mediaPath),
+        );
+        if (err) {
+            this.logger.error(`Failed to register media directory: ${err}`);
+            return;
+        }
+        this.mediaDirId = dir.id;
+        this.mediaPrefix = dir.identifier.endsWith('/')
+            ? dir.identifier
+            : `${dir.identifier}/`;
+    }
+
+    public registerEffectGroups() {
+        const ch = this.motion?.getConfig()?.casparChannel ?? 2;
+        this.api.getEffectGroup(getGroup(ch, GROUPS.MOTION));
     }
 
     private registerEffects() {
@@ -69,6 +97,70 @@ export default class MotionPlugin extends CasparPlugin {
     }
 
     private registerRoutes() {
+        this.api.registerRoute(
+            'config',
+            () => ({
+                ...(this.motion?.getConfig()),
+                mediaPrefix: this.mediaPrefix ?? null,
+            }),
+            'GET',
+        );
+
+        this.api.registerRoute(
+            'config',
+            async req => {
+                if (!req.data) return null;
+                const data = req.data as Partial<MotionConfig>;
+                const current = this.motion?.getConfig();
+                const next: MotionConfig = {
+                    casparChannel: Math.max(
+                        1,
+                        Math.floor(data.casparChannel ?? current.casparChannel),
+                    ),
+                    artnet: {
+                        universe: Math.max(
+                            0,
+                            Math.floor(
+                                data.artnet?.universe ?? current.artnet.universe,
+                            ),
+                        ),
+                        channel: Math.min(
+                            510,
+                            Math.max(
+                                1,
+                                Math.floor(
+                                    data.artnet?.channel ??
+                                        current.artnet.channel,
+                                ),
+                            ),
+                        ),
+                        net: Math.min(
+                            127,
+                            Math.max(
+                                0,
+                                Math.floor(
+                                    data.artnet?.net ?? current.artnet.net,
+                                ),
+                            ),
+                        ),
+                        subnet: Math.min(
+                            15,
+                            Math.max(
+                                0,
+                                Math.floor(
+                                    data.artnet?.subnet ?? current.artnet.subnet,
+                                ),
+                            ),
+                        ),
+                    },
+                };
+                await this.motion.reconfigure(next);
+                this.registerEffectGroups();
+                return { ...next, mediaPrefix: this.mediaPrefix ?? null };
+            },
+            'UPDATE',
+        );
+
         this.api.registerRoute(
             'clip',
             async req => {

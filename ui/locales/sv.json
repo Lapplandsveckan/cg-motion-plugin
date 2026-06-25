@@ -6,6 +6,14 @@
         "backgroundColor": "Bakgrundsfärg",
         "noColor": "Ingen färg angiven",
         "clear": "Rensa",
-        "hideColor": "Dölj färg"
+        "hideColor": "Dölj färg",
+        "settings": "Inställningar",
+        "casparChannel": "CasparCG-kanal",
+        "artnetSection": "ArtNet-mottagare",
+        "universe": "Universum",
+        "dmxChannel": "DMX-startkanal",
+        "net": "Nät",
+        "subnet": "Subnät",
+        "save": "Spara"
     }
 }
