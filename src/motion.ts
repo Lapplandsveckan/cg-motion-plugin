@@ -6,6 +6,8 @@ import {
     type MotionConfig,
     loadConfig,
     saveConfig,
+    loadState,
+    saveState,
 } from './config';
 import { type MotionEffect } from './effects/misc/motion';
 import type MotionPlugin from './index';
@@ -91,6 +93,14 @@ export default class MotionManager {
         ) as MotionEffect;
 
         this.motion.activate();
+        saveState({ clip }).catch(err =>
+            this.plugin.getLogger().warn(`Failed to save motion state: ${err}`),
+        );
+    }
+
+    public restore() {
+        const { clip } = loadState();
+        if (clip) this.setMotion(clip);
     }
 
     public setColor(color?: string) {

@@ -1,7 +1,4 @@
 {
-    "panel": {
-        "motionTab": "Motion"
-    },
     "motion": {
         "backgroundColor": "Background color",
         "noColor": "No color set",

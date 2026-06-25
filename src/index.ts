@@ -31,18 +31,15 @@ export default class MotionPlugin extends CasparPlugin {
         this.registerEffectGroups();
         this.registerEffects();
         this.registerRoutes();
-        this.registerMedia().catch(err =>
-            this.logger.error(`Failed to register plugin media: ${err}`),
-        );
+        this.registerMedia()
+            .then(() => this.motion?.restore())
+            .catch(err =>
+                this.logger.error(`Failed to register plugin media: ${err}`),
+            );
 
-        const PANEL = UI_INJECTION_ZONE.RUNDOWN_BOTTOM_PANEL;
         this.api.registerUI(
             UI_INJECTION_ZONE.PLUGIN_PAGE,
             path.join(__dirname, 'ui', 'motion-page'),
-        );
-        this.api.registerUI(
-            `${PANEL}.cg-motion-plugin:panel.motionTab` as UI_INJECTION_ZONE,
-            path.join(__dirname, 'ui', 'motion-tab'),
         );
 
         this.reconnectHandler = () => {
