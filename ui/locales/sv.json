@@ -1,0 +1,11 @@
+{
+    "panel": {
+        "motionTab": "Motion"
+    },
+    "motion": {
+        "backgroundColor": "Bakgrundsfärg",
+        "noColor": "Ingen färg angiven",
+        "clear": "Rensa",
+        "hideColor": "Dölj färg"
+    }
+}
