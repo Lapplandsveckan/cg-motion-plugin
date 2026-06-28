@@ -1140,10 +1140,10 @@
     "@jridgewell/resolve-uri" "^3.1.0"
     "@jridgewell/sourcemap-codec" "^1.4.14"
 
-"@lappis/cg-manager@^0.0.40":
-  version "0.0.40"
-  resolved "https://registry.yarnpkg.com/@lappis/cg-manager/-/cg-manager-0.0.40.tgz#eb766e041ae12a4879b0b8b2934db01c5329c559"
-  integrity sha512-2847dzH8Op1bSS2xYKaxIsoL/oUpFkS+NsOxIEf1NhhqACZHt0Ys718gb018dcB92pshGXxPZjHo+fWYpIBg1Q==
+"@lappis/cg-manager@^0.0.48":
+  version "0.0.48"
+  resolved "https://registry.yarnpkg.com/@lappis/cg-manager/-/cg-manager-0.0.48.tgz#36c48e4a1e636d76aa01fb1ba4d2edd1553056e1"
+  integrity sha512-qHRr+oxGz4tys/HhA6K7JXoTo+qoy3TUdzlum84UpKILaTZla+EL9kRMcF0+/+MJ266amrLV+yi/JyqsMct+bQ==
   dependencies:
     archiver "^7.0.1"
     babel-loader "^8.2.5"
